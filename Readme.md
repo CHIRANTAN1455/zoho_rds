@@ -125,26 +125,7 @@ Check for:
 
 ---
 
-## ❌ 8. Failure Handling (Recommended)
-
-Enhance reliability:
-
-* Store failed records in **S3**
-* Add retry mechanism
-* Log structured JSON errors
-
----
-
-## ⚠️ 9. Key Limitations
-
-* Max execution time: **15 minutes**
-* No background workers
-* No persistent memory
-* API rate limits must be handled
-
----
-
-## 🚀 10. Recommended Production Upgrade
+## 🚀 10. Recommended Production Upgrade For Mass Transfers
 
 For scaling:
 
@@ -177,17 +158,6 @@ Benefits:
 | 5    | Add scheduler        |
 | 6    | Test                 |
 | 7    | Monitor logs         |
-
----
-
-## 💡 Next Steps
-
-You can extend this setup with:
-
-* Deduplication using `BOOKING_TXN_ID`
-* Customer caching
-* Payment reconciliation
-* S3-based retry pipeline
 
 ---
 
