@@ -17,20 +17,46 @@ CLIENT_SECRET = os.environ['CLIENT_SECRET']
 REFRESH_TOKEN = os.environ['REFRESH_TOKEN']
 ORG_ID = "60064875796"
 
+# Zoho data center: use the same region as the Zoho Books org (US=.com, EU=.eu, IN=.in, AU=.com.au).
+# If these are wrong, OAuth/API often returns HTML IAM error pages instead of JSON.
+ZOHO_ACCOUNTS_HOST = os.environ.get("ZOHO_ACCOUNTS_HOST", "accounts.zoho.com")
+ZOHO_BOOKS_HOST = os.environ.get("ZOHO_BOOKS_HOST", "books.zoho.com")
+
+
+def _zoho_api_error(operation: str, response: requests.Response) -> str:
+    text = (response.text or "")[:800]
+    if "text/html" in (response.headers.get("Content-Type") or "").lower() or text.lstrip().startswith("<"):
+        return (
+            f"{operation} returned HTML (HTTP {response.status_code}) — often wrong Zoho data center. "
+            f"Set ZOHO_ACCOUNTS_HOST and ZOHO_BOOKS_HOST to match your org (e.g. accounts.zoho.eu / books.zoho.eu). "
+            f"Body preview: {text[:200]!r}"
+        )
+    return f"{operation} failed HTTP {response.status_code}: {text}"
+
+
 # =============================
 # TOKEN
 # =============================
 def get_access_token():
+    url = f"https://{ZOHO_ACCOUNTS_HOST}/oauth/v2/token"
     response = requests.post(
-        "https://accounts.zoho.com/oauth/v2/token",
+        url,
         params={
             "refresh_token": REFRESH_TOKEN,
             "client_id": CLIENT_ID,
             "client_secret": CLIENT_SECRET,
             "grant_type": "refresh_token"
-        }
+        },
+        timeout=60,
     )
-    return response.json()["access_token"]
+    try:
+        body = response.json()
+    except ValueError:
+        raise RuntimeError(_zoho_api_error("OAuth token refresh", response)) from None
+    if response.status_code != 200 or "access_token" not in body:
+        err = body.get("error") or body.get("message") or body
+        raise RuntimeError(f"OAuth token refresh failed: {err}")
+    return body["access_token"]
 
 # =============================
 # FETCH DATA
@@ -74,22 +100,21 @@ def transform(row):
 # ZOHO CALLS
 # =============================
 def create_customer(name, token):
-    url = f"https://books.zoho.com/api/v3/contacts?organization_id={ORG_ID}"
+    url = f"https://{ZOHO_BOOKS_HOST}/api/v3/contacts?organization_id={ORG_ID}"
     headers = {
         "Authorization": f"Zoho-oauthtoken {token}",
         "Content-Type": "application/json"
     }
 
     payload = {"contact_name": name}
-    res = requests.post(url, headers=headers, json=payload)
+    res = requests.post(url, headers=headers, json=payload, timeout=60)
 
     if res.status_code == 201:
         return res.json()["contact"]["contact_id"]
-    else:
-        raise Exception(res.text)
+    raise RuntimeError(_zoho_api_error("create_customer", res))
 
 def create_invoice(customer_id, data, token):
-    url = f"https://books.zoho.com/api/v3/invoices?organization_id={ORG_ID}"
+    url = f"https://{ZOHO_BOOKS_HOST}/api/v3/invoices?organization_id={ORG_ID}"
     headers = {
         "Authorization": f"Zoho-oauthtoken {token}",
         "Content-Type": "application/json"
@@ -107,10 +132,10 @@ def create_invoice(customer_id, data, token):
         ]
     }
 
-    res = requests.post(url, headers=headers, json=payload)
+    res = requests.post(url, headers=headers, json=payload, timeout=60)
 
     if res.status_code != 201:
-        raise Exception(res.text)
+        raise RuntimeError(_zoho_api_error("create_invoice", res))
 
 # =============================
 # HANDLER

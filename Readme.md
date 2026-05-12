@@ -34,6 +34,42 @@ CLIENT_SECRET=your-zoho-client-secret
 REFRESH_TOKEN=your-refresh-token
 ```
 
+Optional (if your Zoho Books org is **not** on the US data center — see Zoho Books URL: `books.zoho.eu`, `books.zoho.in`, etc.):
+
+```
+ZOHO_ACCOUNTS_HOST=accounts.zoho.eu
+ZOHO_BOOKS_HOST=books.zoho.eu
+```
+
+### Zoho OAuth: where these values come from
+
+| Value | Where you get it |
+| ----- | ---------------- |
+| **Client ID** | [Zoho API Console](https://api-console.zoho.com) (use `api-console.zoho.eu` / `.in` etc. if your org matches) → your client → **Client ID** |
+| **Client Secret** | Same client in API Console → **Client Secret** (copy when shown; regenerate if lost) |
+| **Refresh token** | Not listed permanently in the console. Complete OAuth once: open the **authorize** URL (with `access_type=offline` and the right **Books** scopes), approve, then exchange the returned **`code`** for tokens via `POST .../oauth/v2/token` with `grant_type=authorization_code`. The response includes **`refresh_token`** — save it. (Some setups use a **Self Client** / generate-code flow in the console instead.) |
+
+The token endpoint expects **form-urlencoded** parameters, **not** a JSON body. Do not send browser `Cookie` headers for this server-side call.
+
+### Example: refresh access token with `curl`
+
+Replace placeholders with real values. Use the **same** `accounts.zoho.*` host as your org (e.g. `accounts.zoho.eu` for EU).
+
+```bash
+curl --location 'https://accounts.zoho.com/oauth/v2/token' \
+  --header 'Content-Type: application/x-www-form-urlencoded' \
+  --data-urlencode 'grant_type=refresh_token' \
+  --data-urlencode 'refresh_token=YOUR_REFRESH_TOKEN' \
+  --data-urlencode 'client_id=YOUR_CLIENT_ID' \
+  --data-urlencode 'client_secret=YOUR_CLIENT_SECRET'
+```
+
+**Authorize URL shape** (to obtain `code` the first time; `redirect_uri` must match the API Console exactly):
+
+```
+https://accounts.zoho.com/oauth/v2/auth?scope=ZohoBooks.fullaccess.all&client_id=YOUR_CLIENT_ID&response_type=code&access_type=offline&redirect_uri=YOUR_REDIRECT_URI
+```
+
 ---
 
 ## 📦 3. Package Dependencies
